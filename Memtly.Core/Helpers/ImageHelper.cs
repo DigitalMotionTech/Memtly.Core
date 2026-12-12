@@ -358,17 +358,23 @@ namespace Memtly.Core.Helpers
                 var qtMetaDir = directories.OfType<QuickTimeMetadataHeaderDirectory>().FirstOrDefault();
                 if (qtMetaDir != null)
                 {
-                    var qtMetaStr = qtMetaDir.GetString(QuickTimeMetadataHeaderDirectory.TagCreationDate);
-                    if (TryParseMetadataDateString(qtMetaStr, out var qtMetaDate) && qtMetaDate.Year > 1904)
+                    var qtMetaObj = qtMetaDir.GetObject(QuickTimeMetadataHeaderDirectory.TagCreationDate);
+                    if (qtMetaObj is DateTimeOffset qtMetaDto && qtMetaDto.Year > 1904)
                     {
-                        return qtMetaDate;
+                        return qtMetaDto;
                     }
 
-                    if (qtMetaDir.TryGetDateTime(QuickTimeMetadataHeaderDirectory.TagCreationDate, out var qtMetaDt) && qtMetaDt.Year > 1904)
+                    if (qtMetaObj is DateTime qtMetaDt && qtMetaDt.Year > 1904)
                     {
                         return qtMetaDt.Kind == DateTimeKind.Unspecified
                             ? new DateTimeOffset(DateTime.SpecifyKind(qtMetaDt, DateTimeKind.Utc))
                             : new DateTimeOffset(qtMetaDt);
+                    }
+
+                    var qtMetaStr = qtMetaDir.GetString(QuickTimeMetadataHeaderDirectory.TagCreationDate);
+                    if (TryParseMetadataDateString(qtMetaStr, out var qtMetaDate) && qtMetaDate.Year > 1904)
+                    {
+                        return qtMetaDate;
                     }
                 }
 
