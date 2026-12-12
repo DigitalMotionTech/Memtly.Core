@@ -235,6 +235,30 @@ function bindBackgroundWorkerButtons() {
                 displayMessage(localization.translate('Settings_BackgroundServices'), localization.translate('Request_Background_Worker_Failed'), [error]);
             });
     });
+
+    $(document).off('click', '.btnRequestMetadataRescan').on('click', '.btnRequestMetadataRescan', function (e) {
+        displayLoader(localization.translate('Loading'));
+        $.ajax({
+            url: '/Account/RequestBackgroundWorker',
+            method: 'POST',
+            data: {
+                type: 'MetadataRescan'
+            }
+        })
+            .done(data => {
+                if (data.success === true) {
+                    displayMessage(localization.translate('Settings_BackgroundServices'), localization.translate('Request_Background_Worker_Success'));
+                    $('.btnRequestMetadataRescan').addClass('disabled');
+                } else if (data.message) {
+                    displayMessage(localization.translate('Settings_BackgroundServices'), localization.translate('Request_Background_Worker_Failed'), [data.message]);
+                } else {
+                    displayMessage(localization.translate('Settings_BackgroundServices'), localization.translate('Request_Background_Worker_Failed'));
+                }
+            })
+            .fail((xhr, error) => {
+                displayMessage(localization.translate('Settings_BackgroundServices'), localization.translate('Request_Background_Worker_Failed'), [error]);
+            });
+    });
 }
 
 function showAdvancedSettings() {

@@ -8,6 +8,6 @@
   <br/><br/>
   <p>
     For the full open source community project visit - 
-    <a href="https://github.com/Memtly/Memtly.Community">Memtly.Community</a>
+    <a href="https://github.com/DigitalMotionTech/Memtly.Community">Memtly.Community</a>
   </p>
 </div>

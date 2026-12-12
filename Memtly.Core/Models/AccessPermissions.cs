@@ -230,7 +230,8 @@ namespace Memtly.Core.Models
             BackgroundWorkerPermissions =
                 BackgroundWorkerPermissions.RequestInstantRun
                 | BackgroundWorkerPermissions.RequestDirectoryScanner
-                | BackgroundWorkerPermissions.RequestCleanup;
+                | BackgroundWorkerPermissions.RequestCleanup
+                | BackgroundWorkerPermissions.RequestMetadataRescan;
             Features =
                 FeaturePermissions.RequireGalleryItemReview
                 | FeaturePermissions.RetainRejectedItems;

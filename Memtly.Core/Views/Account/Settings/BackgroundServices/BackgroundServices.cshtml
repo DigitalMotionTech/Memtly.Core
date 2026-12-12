@@ -47,5 +47,19 @@
                 <div class="setting-hint form-text">@_localizer["Settings_BackgroundServices_EmailReport_Help"].Value</div>
             </div>
         </div>
+
+        @if (userPermissions.BackgroundWorkerPermissions.HasFlag(BackgroundWorkerPermissions.RequestInstantRun) && userPermissions.BackgroundWorkerPermissions.HasFlag(BackgroundWorkerPermissions.RequestMetadataRescan))
+        {
+            var metadataLabel = _localizer["Settings_BackgroundServices_MetadataRescan_Label"];
+            var metadataHelp = _localizer["Settings_BackgroundServices_MetadataRescan_Help"];
+
+            <div class="row mb-4 mb-lg-4 setting-container">
+                <div class="col-12">
+                    <label class="setting-label d-block">@(metadataLabel.ResourceNotFound ? "Rescan Media Metadata" : metadataLabel.Value)</label>
+                    <button class="btn btn-primary-3 btnRequestMetadataRescan" type="button">@_localizer["Run"].Value</button>
+                    <div class="setting-hint form-text">@(metadataHelp.ResourceNotFound ? "Re-extracts capture date and time metadata from all existing photos and videos (approved and pending) in the background." : metadataHelp.Value)</div>
+                </div>
+            </div>
+        }
     </div>
 }

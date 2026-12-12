@@ -131,6 +131,10 @@ namespace Memtly.Core.UnitTests.Tests.Helpers
         }
 
         [TestCase(DeviceType.Desktop, 1, "default", "default", "password", ViewMode.Default, GalleryGroup.None, GalleryOrder.Descending, true)]
+        [TestCase(DeviceType.Desktop, 1, "default", "default", "password", ViewMode.Default, GalleryGroup.None, GalleryOrder.DateTakenAscending, true)]
+        [TestCase(DeviceType.Desktop, 1, "default", "default", "password", ViewMode.Default, GalleryGroup.None, GalleryOrder.DateTakenDescending, true)]
+        [TestCase(DeviceType.Desktop, 1, "default", "default", "password", ViewMode.Slideshow, GalleryGroup.None, GalleryOrder.DateUploadedAscending, true)]
+        [TestCase(DeviceType.Desktop, 1, "default", "default", "password", ViewMode.Slideshow, GalleryGroup.None, GalleryOrder.DateUploadedDescending, true)]
         [TestCase(DeviceType.Mobile, 2, "blaa", "blaa", "456789", ViewMode.Presentation, GalleryGroup.DateUploaded, GalleryOrder.Ascending, true)]
         [TestCase(DeviceType.Mobile, 2, "blaa", "blaa", "456789", ViewMode.Presentation, GalleryGroup.DateTaken, GalleryOrder.Ascending, true)]
         [TestCase(DeviceType.Tablet, 101, "missing", "missing", "123456", ViewMode.Slideshow, GalleryGroup.Uploader, GalleryOrder.Ascending, false)]

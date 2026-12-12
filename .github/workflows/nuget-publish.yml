@@ -19,15 +19,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore
-        env:
-          NUGET_TOKEN: ${{ secrets.NUGET_READ_TOKEN }}
+        run: dotnet restore --locked-mode
 
       - name: Build
         run: dotnet build --configuration Release --no-restore
@@ -48,4 +51,4 @@ jobs:
         run: dotnet pack --configuration Release --no-build --output ./nupkg -p:Version=${{ env.VERSION }}
 
       - name: Push to GitHub Packages
-        run: dotnet nuget push ./nupkg/*.nupkg --source "https://nuget.pkg.github.com/memtly/index.json" --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
+        run: dotnet nuget push ./nupkg/*.nupkg --source "https://nuget.pkg.github.com/DigitalMotionTech/index.json" --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate

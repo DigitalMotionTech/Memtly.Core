@@ -162,7 +162,7 @@ namespace Memtly.Core.BackgroundWorkers
                                                             var g = galleryItems.FirstOrDefault(x => string.Equals(x.Title, filename, StringComparison.OrdinalIgnoreCase));
                                                             if (g == null)
                                                             {
-                                                                var fileCreated = _imageHelper.GetExifCreationDateTaken(file) ?? await _fileHelper.GetCreationDatetime(file);
+                                                                var fileCreated = await _imageHelper.GetCreationDateTaken(file) ?? await _fileHelper.GetCreationDatetime(file);
                                                                 g = await db.AddGalleryItem(new GalleryItemModel()
                                                                 {
                                                                     GalleryId = galleryItem.Id,
@@ -222,7 +222,7 @@ namespace Memtly.Core.BackgroundWorkers
 
                                                                 if (g.DateTaken == null)
                                                                 {
-                                                                    g.DateTaken = _imageHelper.GetExifCreationDateTaken(file) ?? await _fileHelper.GetCreationDatetime(file);
+                                                                    g.DateTaken = await _imageHelper.GetCreationDateTaken(file) ?? await _fileHelper.GetCreationDatetime(file);
                                                                     updated = true;
                                                                 }
 
@@ -251,7 +251,7 @@ namespace Memtly.Core.BackgroundWorkers
                                                                 var filename = Path.GetFileName(file);
                                                                 if (!galleryItems.Exists(x => string.Equals(x.Title, filename, StringComparison.OrdinalIgnoreCase)))
                                                                 {
-                                                                    var fileCreated = _imageHelper.GetExifCreationDateTaken(file) ?? await _fileHelper.GetCreationDatetime(file);
+                                                                    var fileCreated = await _imageHelper.GetCreationDateTaken(file) ?? await _fileHelper.GetCreationDatetime(file);
 
                                                                     await db.AddGalleryItem(new GalleryItemModel()
                                                                     {

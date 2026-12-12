@@ -2740,6 +2740,14 @@ namespace Memtly.Core.Controllers
 
                         return Json(new { success = true });
                     }
+                    else if (type == BackgroundWorkerType.MetadataRescan && user != null && _identity.CanEdit(User, BackgroundWorkerPermissions.RequestMetadataRescan, user.Id))
+                    {
+                        Response.StatusCode = (int)HttpStatusCode.OK;
+
+                        MetadataScanner.NextExecutionTime = DateTime.Now;
+
+                        return Json(new { success = true });
+                    }
                 }
                 catch (Exception ex)
                 {
