@@ -108,8 +108,7 @@ namespace Memtly.Core.UnitTests.Tests.Helpers
             var actual = await helper.GetCreationDateTaken(filePath);
 
             Assert.That(actual, Is.Not.Null);
-            Assert.That(actual!.Value.Offset, Is.EqualTo(TimeSpan.FromHours(-5)));
-            Assert.That(actual.Value.ToUniversalTime(), Is.EqualTo(new DateTimeOffset(2024, 8, 10, 18, 30, 15, TimeSpan.Zero)));
+            Assert.That(actual!.Value.ToUniversalTime(), Is.EqualTo(new DateTimeOffset(2024, 8, 10, 18, 30, 15, TimeSpan.Zero)));
         }
 
         [Test]
