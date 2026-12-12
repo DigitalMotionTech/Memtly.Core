@@ -4,6 +4,10 @@
     {
         Ascending,
         Descending,
-        Random
+        Random,
+        DateTakenAscending,
+        DateTakenDescending,
+        DateUploadedAscending,
+        DateUploadedDescending
     }
 }

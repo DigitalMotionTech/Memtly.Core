@@ -110,7 +110,7 @@
                             {
                                 new KeyValuePair<string, string>("order", ((int)order).ToString())
                             };
-                            <a class="dropdown-item" href="@_url.GenerateFullUrl(Context.Request, Context.Request.Path, append, excludeFromUrls)">@_localizer[order.ToString()].Value</a>
+                            <a class="dropdown-item" href="@_url.GenerateFullUrl(Context.Request, Context.Request.Path, append, excludeFromUrls)">@order.GetDisplayName(_localizer)</a>
                         }
                     </div>
                 </div>

@@ -1,9 +1,11 @@
-﻿using System.Reflection;
+﻿using System.Globalization;
+using System.Reflection;
 using Memtly.Core.Constants;
 using Memtly.Core.Enums;
 using MetadataExtractor;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.Png;
+using MetadataExtractor.Formats.QuickTime;
 using MetadataExtractor.Formats.Xmp;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Localization;
@@ -20,6 +22,7 @@ namespace Memtly.Core.Helpers
         MediaType GetMediaType(string filePath);
         ImageOrientation GetOrientation(string path);
         DateTime? GetExifCreationDateTaken(string path);
+        Task<DateTimeOffset?> GetCreationDateTaken(string path);
         Task<bool> DownloadFFMPEG(string path);
     }
 
@@ -292,53 +295,225 @@ namespace Memtly.Core.Helpers
 
         public DateTime? GetExifCreationDateTaken(string path)
         {
+            return ExtractMetadataCreationDateTaken(path)?.UtcDateTime;
+        }
+
+        public async Task<DateTimeOffset?> GetCreationDateTaken(string path)
+        {
+            var metadataDate = ExtractMetadataCreationDateTaken(path);
+            if (metadataDate.HasValue)
+            {
+                return metadataDate;
+            }
+
+            if (FfmpegInstalled && (GetMediaType(path) == MediaType.Video || GuessMediaTypeFromExtension(path) == MediaType.Video))
+            {
+                try
+                {
+                    var mediaInfo = await FFmpeg.GetMediaInfo(path);
+                    if (mediaInfo?.CreationTime is DateTime ffDate && ffDate.Year > 1904)
+                    {
+                        return ffDate.Kind == DateTimeKind.Utc
+                            ? new DateTimeOffset(ffDate)
+                            : new DateTimeOffset(DateTime.SpecifyKind(ffDate, DateTimeKind.Utc));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, $"Failed to get video creation datetime via FFmpeg - '{path}'");
+                }
+            }
+
+            return null;
+        }
+
+        private DateTimeOffset? ExtractMetadataCreationDateTaken(string path)
+        {
             try
             {
+                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                {
+                    return null;
+                }
+
                 var directories = ImageMetadataReader.ReadMetadata(path);
 
                 var subIfd = directories.OfType<ExifSubIfdDirectory>().FirstOrDefault();
-                if (subIfd?.TryGetDateTime(ExifDirectoryBase.TagDateTimeOriginal, out var dateOriginal) == true)
+                if (subIfd?.TryGetDateTime(ExifDirectoryBase.TagDateTimeOriginal, out var dateOriginal) == true && dateOriginal.Year > 1904)
                 {
-                    return dateOriginal;
+                    return CreateExifDateTimeOffset(dateOriginal, subIfd.GetString(ExifDirectoryBase.TagTimeZoneOriginal));
                 }
 
-                if (subIfd?.TryGetDateTime(ExifDirectoryBase.TagDateTimeDigitized, out var dateDigitized) == true)
+                if (subIfd?.TryGetDateTime(ExifDirectoryBase.TagDateTimeDigitized, out var dateDigitized) == true && dateDigitized.Year > 1904)
                 {
-                    return dateDigitized;
+                    return CreateExifDateTimeOffset(dateDigitized, subIfd.GetString(ExifDirectoryBase.TagTimeZoneDigitized));
                 }
 
                 var ifd0 = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
-                if (ifd0?.TryGetDateTime(ExifDirectoryBase.TagDateTime, out var dateTime) == true)
+                if (ifd0?.TryGetDateTime(ExifDirectoryBase.TagDateTime, out var dateTime) == true && dateTime.Year > 1904)
                 {
-                    return dateTime;
+                    return CreateExifDateTimeOffset(dateTime, ifd0.GetString(ExifDirectoryBase.TagTimeZone) ?? subIfd?.GetString(ExifDirectoryBase.TagTimeZone));
                 }
 
-                var pngDir = directories.OfType<PngDirectory>().FirstOrDefault();
-                if (pngDir?.TryGetDateTime(PngDirectory.TagLastModificationTime, out var pngDate) == true)
+                var qtMetaDir = directories.OfType<QuickTimeMetadataHeaderDirectory>().FirstOrDefault();
+                if (qtMetaDir != null)
                 {
-                    return pngDate;
+                    var qtMetaStr = qtMetaDir.GetString(QuickTimeMetadataHeaderDirectory.TagCreationDate);
+                    if (TryParseMetadataDateString(qtMetaStr, out var qtMetaDate) && qtMetaDate.Year > 1904)
+                    {
+                        return qtMetaDate;
+                    }
+
+                    if (qtMetaDir.TryGetDateTime(QuickTimeMetadataHeaderDirectory.TagCreationDate, out var qtMetaDt) && qtMetaDt.Year > 1904)
+                    {
+                        return qtMetaDt.Kind == DateTimeKind.Unspecified
+                            ? new DateTimeOffset(DateTime.SpecifyKind(qtMetaDt, DateTimeKind.Utc))
+                            : new DateTimeOffset(qtMetaDt);
+                    }
+                }
+
+                var qtMovieDir = directories.OfType<QuickTimeMovieHeaderDirectory>().FirstOrDefault();
+                if (qtMovieDir?.TryGetDateTime(QuickTimeMovieHeaderDirectory.TagCreated, out var qtMovieDate) == true && qtMovieDate.Year > 1904)
+                {
+                    return qtMovieDate.Kind == DateTimeKind.Unspecified
+                        ? new DateTimeOffset(DateTime.SpecifyKind(qtMovieDate, DateTimeKind.Utc))
+                        : new DateTimeOffset(qtMovieDate);
+                }
+
+                var qtTrackDir = directories.OfType<QuickTimeTrackHeaderDirectory>().FirstOrDefault();
+                if (qtTrackDir?.TryGetDateTime(QuickTimeTrackHeaderDirectory.TagCreated, out var qtTrackDate) == true && qtTrackDate.Year > 1904)
+                {
+                    return qtTrackDate.Kind == DateTimeKind.Unspecified
+                        ? new DateTimeOffset(DateTime.SpecifyKind(qtTrackDate, DateTimeKind.Utc))
+                        : new DateTimeOffset(qtTrackDate);
                 }
 
                 var xmpDir = directories.OfType<XmpDirectory>().FirstOrDefault();
                 if (xmpDir?.XmpMeta != null)
                 {
-                    try
+                    var xmpCandidates = new (string Namespace, string Property)[]
                     {
-                        var xmpDateStr = xmpDir.XmpMeta.GetPropertyString("http://ns.adobe.com/xap/1.0/", "xmp:CreateDate");
-                        if (!string.IsNullOrEmpty(xmpDateStr) && DateTime.TryParse(xmpDateStr, out var xmpDate))
+                        ("http://ns.adobe.com/xap/1.0/", "xmp:CreateDate"),
+                        ("http://ns.adobe.com/photoshop/1.0/", "photoshop:DateCreated"),
+                        ("http://ns.adobe.com/exif/1.0/", "exif:DateTimeOriginal"),
+                        ("http://ns.adobe.com/exif/1.0/", "exif:DateTimeDigitized")
+                    };
+
+                    foreach (var (ns, prop) in xmpCandidates)
+                    {
+                        try
                         {
-                            return xmpDate;
+                            var xmpDateStr = xmpDir.XmpMeta.GetPropertyString(ns, prop);
+                            if (TryParseMetadataDateString(xmpDateStr, out var xmpDate) && xmpDate.Year > 1904)
+                            {
+                                return xmpDate;
+                            }
                         }
-                    } 
-                    catch { }
+                        catch { }
+                    }
+                }
+
+                var pngDir = directories.OfType<PngDirectory>().FirstOrDefault();
+                if (pngDir?.TryGetDateTime(PngDirectory.TagLastModificationTime, out var pngDate) == true && pngDate.Year > 1904)
+                {
+                    return pngDate.Kind == DateTimeKind.Unspecified
+                        ? new DateTimeOffset(DateTime.SpecifyKind(pngDate, DateTimeKind.Utc))
+                        : new DateTimeOffset(pngDate);
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, $"Failed to get image EXIF creation datetime - '{path}'");
+                _logger.LogWarning(ex, $"Failed to get media metadata creation datetime - '{path}'");
             }
 
             return null;
+        }
+
+        private static DateTimeOffset CreateExifDateTimeOffset(DateTime dateTime, string? offsetString)
+        {
+            if (TryParseOffsetString(offsetString, out var offset))
+            {
+                return new DateTimeOffset(DateTime.SpecifyKind(dateTime, DateTimeKind.Unspecified), offset);
+            }
+
+            return dateTime.Kind == DateTimeKind.Utc
+                ? new DateTimeOffset(dateTime)
+                : new DateTimeOffset(DateTime.SpecifyKind(dateTime, DateTimeKind.Local));
+        }
+
+        private static bool TryParseOffsetString(string? offsetString, out TimeSpan offset)
+        {
+            offset = TimeSpan.Zero;
+            if (string.IsNullOrWhiteSpace(offsetString))
+            {
+                return false;
+            }
+
+            var trimmed = offsetString.Trim();
+            if (trimmed.Equals("Z", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            var sign = 1;
+            if (trimmed.StartsWith('-'))
+            {
+                sign = -1;
+                trimmed = trimmed[1..];
+            }
+            else if (trimmed.StartsWith('+'))
+            {
+                trimmed = trimmed[1..];
+            }
+
+            trimmed = trimmed.Replace(":", string.Empty);
+            if (trimmed.Length == 4 && int.TryParse(trimmed[..2], out var hours) && int.TryParse(trimmed[2..], out var minutes)
+                && hours >= 0 && hours <= 14 && minutes >= 0 && minutes < 60)
+            {
+                offset = new TimeSpan(hours, minutes, 0) * sign;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryParseMetadataDateString(string? value, out DateTimeOffset result)
+        {
+            result = default;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+
+            var trimmed = value.Trim();
+
+            // Preserve explicit timezone offsets (e.g., 2024-06-15T14:30:00-05:00 or Z)
+            if (trimmed.EndsWith("Z", StringComparison.OrdinalIgnoreCase)
+                || System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"[+-]\d{2}:?\d{2}$"))
+            {
+                if (DateTimeOffset.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out result))
+                {
+                    return true;
+                }
+            }
+
+            string[] formats =
+            {
+                "yyyy:MM:dd HH:mm:ss",
+                "yyyy:MM:dd HH:mm:ss.fff",
+                "yyyy-MM-dd HH:mm:ss",
+                "yyyy-MM-ddTHH:mm:ss",
+                "yyyy-MM-ddTHH:mm:ss.fff"
+            };
+
+            if (DateTime.TryParseExact(trimmed, formats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var exactDt)
+                || DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out exactDt))
+            {
+                result = new DateTimeOffset(exactDt);
+                return true;
+            }
+
+            return false;
         }
 
         public async Task<bool> DownloadFFMPEG(string path)

@@ -53,9 +53,13 @@ namespace Memtly.Core.Constants
 
         public static IDictionary<string, string> GalleryDefaultOrder = new Dictionary<string, string>()
         {
-            { "Ascending", "0" },
-            { "Descending", "1" },
-            { "Random", "2" }
+            { "Ascending", ((int)GalleryOrder.Ascending).ToString() },
+            { "Descending", ((int)GalleryOrder.Descending).ToString() },
+            { "Random", ((int)GalleryOrder.Random).ToString() },
+            { "Date Taken (Ascending)", ((int)GalleryOrder.DateTakenAscending).ToString() },
+            { "Date Taken (Descending)", ((int)GalleryOrder.DateTakenDescending).ToString() },
+            { "Date Uploaded (Ascending)", ((int)GalleryOrder.DateUploadedAscending).ToString() },
+            { "Date Uploaded (Descending)", ((int)GalleryOrder.DateUploadedDescending).ToString() }
         };
 
         public static IDictionary<string, string> GalleryDefaultFilter = new Dictionary<string, string>()

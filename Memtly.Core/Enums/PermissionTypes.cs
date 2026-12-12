@@ -107,7 +107,8 @@
         RequestInstantRun = 1,
         RequestDirectoryScanner = 2,
         RequestCleanup = 4,
-        RequestNotificationReport = 8
+        RequestNotificationReport = 8,
+        RequestMetadataRescan = 16
     }
 
     [Flags]

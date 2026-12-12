@@ -447,36 +447,34 @@ namespace Memtly.Core.Helpers.Database
                 )
                 .OrderBy(gi => gi.State == GalleryItemState.Pending ? 0 : 1);
 
+            var isAscending = search.OrderBy.IsAscending();
             switch (search.GroupBy)
             {
                 case GalleryGroup.Gallery:
-                    query = search.OrderBy == GalleryOrder.Ascending ? query.ThenBy(gi => gi.Gallery.Name) : query.ThenByDescending(gi => gi.Gallery.Name);
+                    query = isAscending ? query.ThenBy(gi => gi.Gallery!.Name) : query.ThenByDescending(gi => gi.Gallery!.Name);
+                    query = ApplyItemOrder(query, search.OrderBy);
                     break;
                 case GalleryGroup.DateUploaded:
-                    query = search.OrderBy == GalleryOrder.Ascending ? query.ThenBy(gi => gi.CreatedAt) : query.ThenByDescending(gi => gi.CreatedAt);
+                    query = search.OrderBy == GalleryOrder.Random
+                        ? query.ThenBy(gi => EF.Functions.Random())
+                        : (isAscending ? query.ThenBy(gi => gi.CreatedAt).ThenBy(gi => gi.Id) : query.ThenByDescending(gi => gi.CreatedAt).ThenByDescending(gi => gi.Id));
                     break;
                 case GalleryGroup.DateTaken:
-                    query = search.OrderBy == GalleryOrder.Ascending ? query.ThenBy(gi => gi.DateTaken ?? gi.CreatedAt) : query.ThenByDescending(gi => gi.DateTaken ?? gi.CreatedAt);
+                    query = search.OrderBy == GalleryOrder.Random
+                        ? query.ThenBy(gi => EF.Functions.Random())
+                        : (isAscending ? query.ThenBy(gi => gi.DateTaken ?? gi.CreatedAt).ThenBy(gi => gi.Id) : query.ThenByDescending(gi => gi.DateTaken ?? gi.CreatedAt).ThenByDescending(gi => gi.Id));
                     break;
                 case GalleryGroup.MediaType:
-                    query = search.OrderBy == GalleryOrder.Ascending ? query.ThenBy(gi => gi.Type) : query.ThenByDescending(gi => gi.Type);
+                    query = isAscending ? query.ThenBy(gi => gi.Type) : query.ThenByDescending(gi => gi.Type);
+                    query = ApplyItemOrder(query, search.OrderBy);
                     break;
                 case GalleryGroup.Uploader:
-                    query = search.OrderBy == GalleryOrder.Ascending ? query.ThenBy(gi => gi.UploadedBy) : query.ThenByDescending(gi => gi.UploadedBy);
+                    query = isAscending ? query.ThenBy(gi => gi.UploadedBy) : query.ThenByDescending(gi => gi.UploadedBy);
+                    query = ApplyItemOrder(query, search.OrderBy);
                     break;
                 case GalleryGroup.None:
-                    switch (search.OrderBy)
-                    {
-                        case GalleryOrder.Random:
-                            query = query.ThenBy(gi => EF.Functions.Random());
-                            break;
-                        default:
-                            query = search.OrderBy == GalleryOrder.Ascending ? query.ThenBy(gi => gi.CreatedAt) : query.ThenByDescending(gi => gi.CreatedAt);
-                            break;
-                    }
-                    break;
                 default:
-                    query = search.OrderBy == GalleryOrder.Ascending ? query.ThenBy(gi => gi.CreatedAt) : query.ThenByDescending(gi => gi.CreatedAt);
+                    query = ApplyItemOrder(query, search.OrderBy);
                     break;
             }
 
@@ -503,6 +501,18 @@ namespace Memtly.Core.Helpers.Database
                     FileSize = gi.FileSize
                 })
                 .ToListAsync();
+        }
+
+        private static IOrderedQueryable<GalleryItem> ApplyItemOrder(IOrderedQueryable<GalleryItem> query, GalleryOrder orderBy)
+        {
+            return orderBy switch
+            {
+                GalleryOrder.Random => query.ThenBy(gi => EF.Functions.Random()),
+                GalleryOrder.DateTakenAscending => query.ThenBy(gi => gi.DateTaken ?? gi.CreatedAt).ThenBy(gi => gi.Id),
+                GalleryOrder.DateTakenDescending => query.ThenByDescending(gi => gi.DateTaken ?? gi.CreatedAt).ThenByDescending(gi => gi.Id),
+                GalleryOrder.Ascending or GalleryOrder.DateUploadedAscending => query.ThenBy(gi => gi.CreatedAt).ThenBy(gi => gi.Id),
+                _ => query.ThenByDescending(gi => gi.CreatedAt).ThenByDescending(gi => gi.Id)
+            };
         }
 
         public async Task<GalleryItemModel?> GetGalleryItem(int id)

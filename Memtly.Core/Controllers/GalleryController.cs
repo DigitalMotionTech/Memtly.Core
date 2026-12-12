@@ -594,7 +594,7 @@ namespace Memtly.Core.Controllers
                                         UploadedBy = uploadedBy,
                                         UploaderEmailAddress = uploaderEmail,
                                         UploadedDate = DateTimeOffset.UtcNow,
-                                        DateTaken = _imageHelper.GetExifCreationDateTaken(finalFilePath) ?? await _fileHelper.GetCreationDatetime(finalFilePath),
+                                        DateTaken = await _imageHelper.GetCreationDateTaken(finalFilePath) ?? await _fileHelper.GetCreationDatetime(finalFilePath),
                                         Checksum = request.FileChecksum,
                                         MediaType = _imageHelper.GetMediaType(finalFilePath),
                                         Orientation = imageOrientation,

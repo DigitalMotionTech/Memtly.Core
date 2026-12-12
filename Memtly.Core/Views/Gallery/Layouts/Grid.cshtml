@@ -43,81 +43,82 @@
     IEnumerable<IGrouping<string?, PhotoGalleryImage>>? imageGroups = null;
     if (Model?.Images != null && Model.Images.Any())
     {
+        var orderBy = Model?.OrderBy ?? GalleryOrder.Descending;
         switch (Model?.GroupBy ?? GalleryGroup.DateUploaded)
         {
             case GalleryGroup.DateUploaded:
                 imageGroups = Model?.Images?.GroupBy(x => (x.UploadDate != null ? x.UploadDate.Value.ToLocalTime().ToString("dddd, d MMMM yyyy") : "Unknown"));
-                switch (Model?.OrderBy ?? GalleryOrder.Descending)
+                if (orderBy == GalleryOrder.Random)
                 {
-                    case GalleryOrder.Ascending:
-                        imageGroups = imageGroups?.OrderBy(x => x.FirstOrDefault()?.UploadDate ?? new DateTime());
-                        break;
-                    case GalleryOrder.Random:
-                        imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
-                        break;
-                    default:
-                        imageGroups = imageGroups?.OrderByDescending(x => x.FirstOrDefault()?.UploadDate ?? new DateTime());
-                        break;
+                    imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
+                }
+                else if (orderBy.IsAscending())
+                {
+                    imageGroups = imageGroups?.OrderBy(x => x.FirstOrDefault()?.UploadDate ?? new DateTime());
+                }
+                else
+                {
+                    imageGroups = imageGroups?.OrderByDescending(x => x.FirstOrDefault()?.UploadDate ?? new DateTime());
                 }
                 break;
             case GalleryGroup.DateTaken:
                 imageGroups = Model?.Images?.GroupBy(x => (x.CaptureDate != null ? x.CaptureDate.Value.ToLocalTime().ToString("dddd, d MMMM yyyy") : "Unknown"));
-                switch (Model?.OrderBy ?? GalleryOrder.Descending)
+                if (orderBy == GalleryOrder.Random)
                 {
-                    case GalleryOrder.Ascending:
-                        imageGroups = imageGroups?.OrderBy(x => x.FirstOrDefault()?.CaptureDate ?? new DateTime());
-                        break;
-                    case GalleryOrder.Random:
-                        imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
-                        break;
-                    default:
-                        imageGroups = imageGroups?.OrderByDescending(x => x.FirstOrDefault()?.CaptureDate ?? new DateTime());
-                        break;
+                    imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
+                }
+                else if (orderBy.IsAscending())
+                {
+                    imageGroups = imageGroups?.OrderBy(x => x.FirstOrDefault()?.CaptureDate ?? new DateTime());
+                }
+                else
+                {
+                    imageGroups = imageGroups?.OrderByDescending(x => x.FirstOrDefault()?.CaptureDate ?? new DateTime());
                 }
                 break;
             case GalleryGroup.MediaType:
                 imageGroups = Model?.Images?.GroupBy(x => x.MediaType.ToString());
-                switch (Model?.OrderBy ?? GalleryOrder.Descending)
+                if (orderBy == GalleryOrder.Random)
                 {
-                    case GalleryOrder.Ascending:
-                        imageGroups = imageGroups?.OrderBy(x => x.Key);
-                        break;
-                    case GalleryOrder.Random:
-                        imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
-                        break;
-                    default:
-                        imageGroups = imageGroups?.OrderByDescending(x => x.Key);
-                        break;
+                    imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
+                }
+                else if (orderBy.IsAscending())
+                {
+                    imageGroups = imageGroups?.OrderBy(x => x.Key);
+                }
+                else
+                {
+                    imageGroups = imageGroups?.OrderByDescending(x => x.Key);
                 }
                 break;
             case GalleryGroup.Uploader:
                 imageGroups = Model?.Images?.GroupBy(x => !string.IsNullOrWhiteSpace(x.UploadedBy) ? x.UploadedBy : "Anonymous");
-                switch (Model?.OrderBy ?? GalleryOrder.Descending)
+                if (orderBy == GalleryOrder.Random)
                 {
-                    case GalleryOrder.Ascending:
-                        imageGroups = imageGroups?.OrderBy(x => x.Key);
-                        break;
-                    case GalleryOrder.Random:
-                        imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
-                        break;
-                    default:
-                        imageGroups = imageGroups?.OrderByDescending(x => x.Key);
-                        break;
+                    imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
+                }
+                else if (orderBy.IsAscending())
+                {
+                    imageGroups = imageGroups?.OrderBy(x => x.Key);
+                }
+                else
+                {
+                    imageGroups = imageGroups?.OrderByDescending(x => x.Key);
                 }
                 break;
             case GalleryGroup.Gallery:
                 imageGroups = Model?.Images?.GroupBy(x => !string.IsNullOrWhiteSpace(x.GalleryName) ? x.GalleryName : "Unknown");
-                switch (Model?.OrderBy ?? GalleryOrder.Descending)
+                if (orderBy == GalleryOrder.Random)
                 {
-                    case GalleryOrder.Ascending:
-                        imageGroups = imageGroups?.OrderBy(x => x.Key);
-                        break;
-                    case GalleryOrder.Random:
-                        imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
-                        break;
-                    default:
-                        imageGroups = imageGroups?.OrderByDescending(x => x.Key);
-                        break;
+                    imageGroups = imageGroups?.OrderBy(x => Guid.NewGuid());
+                }
+                else if (orderBy.IsAscending())
+                {
+                    imageGroups = imageGroups?.OrderBy(x => x.Key);
+                }
+                else
+                {
+                    imageGroups = imageGroups?.OrderByDescending(x => x.Key);
                 }
                 break;
             default:
@@ -132,7 +133,15 @@
     foreach (var imageGroup in imageGroups)
     {
         var imageGroupKey = Regex.Replace(imageGroup!.Key!.ToString().ToLower().Replace(" ", "-"), @"[^a-z0-9\-_]", string.Empty, RegexOptions.Compiled);
-        var imageGroupImages = Model?.OrderBy == GalleryOrder.Random ? imageGroup.OrderBy(x => Guid.NewGuid()).ToList() : imageGroup.ToList();
+        var imageGroupImages = (Model?.OrderBy ?? GalleryOrder.Descending) switch
+        {
+            GalleryOrder.Random => imageGroup.OrderBy(x => x.State == GalleryItemState.Pending ? 0 : 1).ThenBy(x => Guid.NewGuid()).ToList(),
+            GalleryOrder.DateTakenAscending => imageGroup.OrderBy(x => x.State == GalleryItemState.Pending ? 0 : 1).ThenBy(x => x.CaptureDate).ThenBy(x => x.Id).ToList(),
+            GalleryOrder.DateTakenDescending => imageGroup.OrderBy(x => x.State == GalleryItemState.Pending ? 0 : 1).ThenByDescending(x => x.CaptureDate).ThenByDescending(x => x.Id).ToList(),
+            GalleryOrder.DateUploadedAscending => imageGroup.OrderBy(x => x.State == GalleryItemState.Pending ? 0 : 1).ThenBy(x => x.UploadDate).ThenBy(x => x.Id).ToList(),
+            GalleryOrder.DateUploadedDescending => imageGroup.OrderBy(x => x.State == GalleryItemState.Pending ? 0 : 1).ThenByDescending(x => x.UploadDate).ThenByDescending(x => x.Id).ToList(),
+            _ => imageGroup.ToList()
+        };
 
         <div class="image-group image-group-@(imageGroupKey)" data-key="@(imageGroupKey)">
             @if (imageGroupImages != null && imageGroupImages.Any())
